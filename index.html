@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Box Hill – Level Sensors</title>
+<link rel="icon" type="image/png" href="https://i.imgur.com/dZR7M8C.png" />
+<style>
+:root{
+  --bg:#f6f7f8; --fg:#0e0e10; --muted:#6b7280; --border:#e5e7eb;
+  --accent:#0a84ff; --danger:#ff453a; --ok:#34c759;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, Arial}
+body{background:var(--bg);color:var(--fg);display:flex;flex-direction:column;min-height:100vh}
+
+/* iOS-style top bar with blur and soft separators */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  backdrop-filter:saturate(180%) blur(18px);
+  background:rgba(255,255,255,.9);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-logo{height:32px;width:auto}
+.brand h1{font-size:18px;margin:0;font-weight:600;letter-spacing:-.01em}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.input{
+  height:34px;border:1px solid var(--border);border-radius:12px;
+  padding:0 12px;background:#fff;min-width:200px;
+  box-shadow:0 1px 0 rgba(0,0,0,.02);font-size:14px;
+}
+
+/* iOS-style pill tabs */
+.tabs{display:flex;gap:6px;padding:2px;background:#f4f4f5;border:1px solid var(--border);border-radius:999px}
+.tab{
+  height:28px;padding:0 12px;border-radius:999px;border:0;
+  background:transparent;cursor:pointer;font-size:12px;
+  color:#111827;font-weight:500;transition:all .2s;
+}
+.tab:hover{background:rgba(0,0,0,.05)}
+.tab.active{background:#111827;color:#fff}
+
+/* Icon buttons */
+.icon-btn{
+  height:34px;width:34px;display:inline-grid;place-items:center;
+  border-radius:12px;border:1px solid var(--border);
+  background:#fff;cursor:pointer;
+  box-shadow:0 1px 0 rgba(0,0,0,.02);
+  transition:all .2s;
+}
+.icon-btn:hover:not(:disabled){background:#f9fafb;transform:translateY(-1px)}
+.icon-btn:active:not(:disabled){transform:translateY(0)}
+.icon-btn:disabled{opacity:.5;cursor:not-allowed}
+.icon{width:18px;height:18px;color:#111827}
+.icon svg{display:block;width:100%;height:100%;fill:currentColor}
+.icon svg path[stroke]{stroke:currentColor;fill:none}
+
+/* Loading spinner */
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{animation:spin 0.6s linear infinite}
+
+/* Layout */
+.container{max-width:1600px;margin:0 auto;padding:12px;flex:1}
+.grid{
+  display:block;
+}
+
+.cards-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(220px,1fr));
+  gap:10px;
+  margin-bottom:8px;
+}
+
+/* Card styling */
+.card{
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:16px;
+  box-shadow:0 1px 3px rgba(0,0,0,.06);
+  transition:all .2s;
+}
+.card:hover{box-shadow:0 4px 12px rgba(0,0,0,.1)}
+
+.device{
+  padding:10px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+/* Title row */
+.title-row{
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  justify-content:space-between;
+}
+
+.device-name{
+  font-weight:600;
+  font-size:12px;
+  line-height:1.3;
+  flex:1;
+  min-width:0;
+  word-wrap:break-word;
+  overflow-wrap:break-word;
+  hyphens:auto;
+}
+
+/* Badge styling */
+.badge{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:999px;
+  padding:3px 8px;
+  font-size:10px;
+  font-weight:600;
+  border:1px solid var(--border);
+  background:#f8f9fb;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.badge.ok{background:rgba(52,199,89,.12);color:#0b6b2b;border-color:rgba(52,199,89,.3)}
+.badge.low{background:rgba(255,69,58,.12);border-color:rgba(255,69,58,.3);color:#b42318}
+.badge.acked{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.3);color:#92400e}
+.badge.normal{background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.3);color:#1e40af}
+.badge.empty{background:rgba(52,199,89,.12);border-color:rgba(52,199,89,.3);color:#0b6b2b}
+
+/* Level display */
+.level-display{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  margin-top:2px;
+}
+
+.level{
+  font-feature-settings:"tnum";
+  font-variant-numeric:tabular-nums;
+  font-weight:700;
+  font-size:24px;
+  color:var(--fg);
+}
+
+.threshold-label{
+  font-size:10px;
+  color:var(--muted);
+  font-weight:500;
+}
+
+/* Progress bar */
+.bar{
+  width:100%;
+  height:6px;
+  border-radius:999px;
+  background:#e5e7eb;
+  overflow:hidden;
+}
+.bar > .fill{
+  height:100%;
+  background:#111827;
+  transition:width .3s ease;
+  border-radius:999px;
+}
+.bar.danger > .fill{background:var(--danger)}
+.bar.normal > .fill{background:#3b82f6}
+.bar.empty > .fill{background:var(--ok)}
+
+/* Metadata */
+.meta{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  color:#6b7280;
+  font-size:10px;
+  padding-top:4px;
+  border-top:1px solid var(--border);
+}
+
+.meta-left{
+  font-weight:500;
+}
+
+.meta-right{
+  color:#9ca3af;
+}
+
+/* Action buttons */
+.action-row{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:6px;
+  padding-top:6px;
+  border-top:1px solid var(--border);
+}
+
+.action-btn{
+  height:28px;
+  width:28px;
+  display:inline-grid;
+  place-items:center;
+  border-radius:8px;
+  border:1px solid var(--border);
+  background:#fff;
+  cursor:pointer;
+  box-shadow:0 1px 2px rgba(0,0,0,.05);
+  transition:all .2s;
+}
+.action-btn:hover:not(:disabled){
+  background:#f9fafb;
+  transform:translateY(-1px);
+  box-shadow:0 2px 4px rgba(0,0,0,.1);
+}
+.action-btn:active:not(:disabled){transform:translateY(0)}
+.action-btn:disabled{opacity:.4;cursor:not-allowed}
+.action-btn.success{background:#fff;border-color:var(--border)}
+.action-btn.success .icon{color:#111827}
+.action-btn.success:hover:not(:disabled){background:#f3f4f6;border-color:#d1d5db}
+.action-btn.pending{background:#f59e0b;border-color:#f59e0b;animation:pulse 1.5s ease-in-out infinite}
+.action-btn.pending .icon{color:#fff}
+
+@keyframes pulse{
+  0%, 100%{opacity:1}
+  50%{opacity:0.7}
+}
+
+/* Empty state */
+.hidden{display:none}
+.empty{text-align:center;color:#6b7280;padding:64px 16px;font-size:14px}
+
+/* Section headers */
+.section-header{
+  padding:16px 0 12px;
+  font-size:14px;
+  font-weight:600;
+  color:#6b7280;
+  text-transform:uppercase;
+  letter-spacing:0.5px;
+  margin-top:16px;
+  cursor:pointer;
+  user-select:none;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  transition:color 0.2s;
+}
+
+.section-header:hover{
+  color:#111827;
+}
+
+.section-header:first-child{
+  margin-top:0;
+}
+
+.section-header .collapse-icon{
+  width:16px;
+  height:16px;
+  transition:transform 0.2s;
+}
+
+.section-header.collapsed .collapse-icon{
+  transform:rotate(-90deg);
+}
+
+.collapsible-content{
+  overflow:hidden;
+  transition:max-height 0.3s ease-out, opacity 0.3s ease-out;
+}
+
+.collapsible-content.collapsed{
+  max-height:0 !important;
+  opacity:0;
+}
+
+/* Alarms table */
+.alarms-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  margin-bottom:16px;
+}
+
+@media (max-width: 1200px) {
+  .alarms-grid{
+    grid-template-columns:1fr;
+  }
+}
+
+.alarms-section{
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:16px;
+  overflow:hidden;
+  box-shadow:0 1px 3px rgba(0,0,0,.08);
+}
+
+.alarms-section.full-width{
+  margin-bottom:16px;
+}
+
+.alarms-header{
+  padding:16px 20px;
+  border-bottom:2px solid var(--border);
+  background:#f9fafb;
+  cursor:pointer;
+  user-select:none;
+  transition:background-color 0.2s;
+}
+
+.alarms-header:hover{
+  background:#f3f4f6;
+}
+
+.alarms-header h2{
+  margin:0;
+  font-size:16px;
+  font-weight:600;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.alarms-header h2 .collapse-icon{
+  width:18px;
+  height:18px;
+  margin-left:auto;
+  transition:transform 0.2s;
+}
+
+.alarms-header.collapsed h2 .collapse-icon{
+  transform:rotate(-90deg);
+}
+
+.alarms-header.collapsed + .alarms-table{
+  display:none;
+}
+
+.alarm-count{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:24px;
+  height:24px;
+  padding:0 8px;
+  border-radius:12px;
+  font-size:12px;
+  font-weight:700;
+  background:var(--danger);
+  color:white;
+}
+
+.alarm-count.acked-count{
+  background:#f59e0b;
+}
+
+.alarms-table{
+  width:100%;
+  border-collapse:collapse;
+}
+
+.alarms-table thead{
+  background:#fafafa;
+  border-bottom:2px solid var(--border);
+}
+
+.alarms-table th{
+  padding:14px 16px;
+  text-align:center;
+  font-size:11px;
+  font-weight:700;
+  color:#6b7280;
+  text-transform:uppercase;
+  letter-spacing:0.5px;
+  border-bottom:2px solid var(--border);
+}
+
+.alarms-table td{
+  padding:14px 16px;
+  border-bottom:1px solid #f3f4f6;
+  font-size:14px;
+  background:#fff;
+}
+
+.alarms-table td:nth-child(2),
+.alarms-table td:nth-child(3),
+.alarms-table td:nth-child(4),
+.alarms-table td:nth-child(5){
+  text-align:center;
+}
+
+.alarms-table td:first-child{
+  text-align:left;
+}
+
+.alarms-table tbody tr{
+  transition:background-color 0.15s ease;
+}
+
+.alarms-table tbody tr:hover{
+  background:#fafafa;
+}
+
+.alarms-table tr:last-child td{
+  border-bottom:none;
+}
+
+.table-device-name{
+  font-weight:600;
+  color:var(--fg);
+}
+
+.table-status{
+  display:inline-block;
+  padding:4px 10px;
+  border-radius:12px;
+  font-size:11px;
+  font-weight:600;
+  background:#f3f4f6;
+  color:#fg;
+}
+
+.table-status.full{
+  background:rgba(255,69,58,.12);
+  color:#b42318;
+  border:1px solid rgba(255,69,58,.3);
+}
+
+.table-status.normal{
+  background:rgba(59,130,246,.12);
+  color:#1e40af;
+  border:1px solid rgba(59,130,246,.3);
+}
+
+.table-status.empty{
+  background:rgba(52,199,89,.12);
+  color:#0b6b2b;
+  border:1px solid rgba(52,199,89,.3);
+}
+
+.table-time{
+  color:var(--muted);
+  font-size:12px;
+  white-space:nowrap;
+}
+
+.table-action{
+  /* Center aligned via td:nth-child selector */
+}
+
+.table-badge{
+  display:inline-block;
+  padding:4px 10px;
+  border-radius:12px;
+  font-size:11px;
+  font-weight:600;
+  text-transform:capitalize;
+}
+
+.table-badge.bin{
+  background:rgba(59,130,246,.12);
+  color:#1e40af;
+}
+
+.table-badge.laundry{
+  background:rgba(168,85,247,.12);
+  color:#6b21a8;
+}
+
+/* Summary Card */
+.summary-card{
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:16px;
+  box-shadow:0 2px 8px rgba(0,0,0,.08);
+  padding:16px 20px;
+  margin-bottom:16px;
+}
+
+.summary-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:16px;
+}
+
+.summary-stat{
+  text-align:center;
+  padding:8px;
+}
+
+.stat-value{
+  font-size:32px;
+  font-weight:700;
+  line-height:1;
+  margin-bottom:4px;
+}
+
+.stat-value.alarm{color:var(--danger)}
+.stat-value.ok{color:var(--ok)}
+.stat-value.warning{color:#f59e0b}
+
+.stat-label{
+  font-size:11px;
+  color:var(--muted);
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:0.5px;
+}
+
+.stat-sublabel{
+  font-size:10px;
+  color:#9ca3af;
+  margin-top:2px;
+}
+
+/* Footer */
+.footer{
+  background:#fff;
+  border-top:1px solid var(--border);
+  padding:20px 16px;
+  text-align:center;
+  color:var(--muted);
+  font-size:12px;
+  margin-top:auto;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .cards-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  .actions{flex-direction:column;align-items:stretch}
+  .input{min-width:100%}
+}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="https://i.imgur.com/iB983sa.png" alt="Shrunk Innovation Group" class="brand-logo" />
+      <h1>Box Hill – Level Sensors</h1>
+    </div>
+    <div class="actions">
+      <input id="search" class="input" placeholder="Search devices…" />
+      <div class="tabs" role="tablist" aria-label="Filters">
+        <button data-tab="all" class="tab" aria-pressed="false">All</button>
+        <button data-tab="alarms" class="tab active" aria-pressed="true">Alarms</button>
+        <button data-tab="bins" class="tab" aria-pressed="false">Bins</button>
+        <button data-tab="laundry" class="tab" aria-pressed="false">Laundry</button>
+      </div>
+      <button id="btn-refresh" class="icon-btn" title="Refresh" aria-label="Refresh">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" fill="currentColor"/></svg>
+        </span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Summary Card -->
+    <div class="summary-card">
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-label">Total Devices</div>
+        </div>
+        <div class="summary-stat">
+          <div class="stat-value alarm" id="stat-unacked">0</div>
+          <div class="stat-label">Unacknowledged</div>
+        </div>
+        <div class="summary-stat">
+          <div class="stat-value warning" id="stat-acked">0</div>
+          <div class="stat-label">Acknowledged</div>
+        </div>
+        <div class="summary-stat">
+          <div class="stat-value ok" id="stat-ok">0</div>
+          <div class="stat-label">Normal</div>
+        </div>
+        <div class="summary-stat">
+          <div class="stat-value" id="stat-bins">0</div>
+          <div class="stat-label">Bins</div>
+          <div class="stat-sublabel" id="stat-bins-sub">0 low</div>
+        </div>
+        <div class="summary-stat">
+          <div class="stat-value" id="stat-laundry">0</div>
+          <div class="stat-label">Laundry</div>
+          <div class="stat-sublabel" id="stat-laundry-sub">0 low</div>
+        </div>
+      </div>
+    </div>
+    
+    <div id="status-bar" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;margin-bottom:8px;font-size:12px;color:#6b7280;">
+      <div id="device-count">Loading devices...</div>
+      <div id="last-updated" style="font-style:italic;">Last updated: Never</div>
+    </div>
+    <section id="grid" class="grid"></section>
+    <div id="empty" class="empty hidden">No devices matched your search.</div>
+  </main>
+
+  <footer class="footer">
+    2025 | Shrunk Innovation Group | All Rights Reserved
+  </footer>
+
+<script>
+(() => {
+  // ---------- CONFIG ----------
+  const SENSOR_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQFlu6DztT7k4mqefRZYxz7yUGFM6J4JYnL2P5GYKFMOmBnhrNc0Uo6Rar1szHnfHIeBoo6gLCgM6K0/pub?gid=667332394&single=true&output=csv";
+  const ACK_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQFlu6DztT7k4mqefRZYxz7yUGFM6J4JYnL2P5GYKFMOmBnhrNc0Uo6Rar1szHnfHIeBoo6gLCgM6K0/pub?gid=188504854&single=true&output=csv";
+  const ACKS_ENDPOINT = "https://script.google.com/macros/s/AKfycbydkKVVuiETIfhRxfrGeUxqycCspyCPQE0mlQoE81sUkvHlXLEWrDrWXHFEOzlyyXHL/exec";
+
+  const thresholds = { bin: 25, laundry: 30 };
+  
+  // Bin sensor distances
+  const BIN_DIST_MM_FULL = 120;
+  const BIN_DIST_MM_EMPTY = 900;
+  
+  // Laundry sensor distances
+  const LAUNDRY_DIST_MM_FULL = 500;
+  const LAUNDRY_DIST_MM_EMPTY = 2700;
+  
+  // Protection time for recent actions (2 minutes)
+  const RECENT_ACTION_PROTECTION_MS = 120000;
+
+  // ⬇️ EXCLUSION LIST (added)
+  const EXCLUDED_SNS = new Set([
+    '6748D19330260008',
+    '6748D19187830004',
+    '6748D19269750005',
+    '6748D19343170000',
+  ]);
+
+  // ---------- CSV PARSER ----------
+  function parseCSV(text, opts = {}) {
+    const header = opts.header !== false;
+    const skipEmpty = opts.skipEmptyLines !== false;
+    const out = [];
+    let row = [], field = "", i = 0, q = false;
+    while (i < text.length) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i+1] === '"') { field += '"'; i += 2; continue; } q = false; i++; continue; }
+        field += c; i++; continue;
+      } else {
+        if (c === '"') { q = true; i++; continue; }
+        if (c === ',') { row.push(field); field = ""; i++; continue; }
+        if (c === '\r') { row.push(field); field = ""; if (!(skipEmpty && row.length===1 && row[0]==="")) out.push(row); row = []; i += (text[i+1]==='\n')?2:1; continue; }
+        if (c === '\n') { row.push(field); field = ""; if (!(skipEmpty && row.length===1 && row[0]==="")) out.push(row); row = []; i++; continue; }
+        field += c; i++; continue;
+      }
+    }
+    row.push(field);
+    if (!(skipEmpty && row.length===1 && row[0]==="")) out.push(row);
+    if (!header) return out;
+    if (!out.length) return [];
+    const headers = out.shift().map(h => (h||"").trim());
+    return out.map(r => { const o={}; headers.forEach((h,idx)=>o[h]=r[idx]==null?"":r[idx]); return o; });
+  }
+
+  // ---------- ICONS ----------
+  function createIcon(kind){
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('class','icon');
+    const p = (d, fill='currentColor') => {
+      const el = document.createElementNS('http://www.w3.org/2000/svg','path');
+      el.setAttribute('d',d);
+      el.setAttribute('fill',fill);
+      return el;
+    };
+    
+    if(kind==='check'){
+      svg.appendChild(p('M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'));
+    } else if(kind==='rotate'){
+      svg.appendChild(p('M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z'));
+    } else if(kind==='ban'){
+      svg.appendChild(p('M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z'));
+    } else if(kind==='chevron'){
+      svg.appendChild(p('M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z'));
+    } else if(kind==='thumbsup'){
+      svg.appendChild(p('M20.22 9.55C19.79 9.04 19.17 8.75 18.5 8.75H14.47V6C14.47 4.48 13.24 3.25 11.64 3.25C10.94 3.25 10.31 3.67 10.03 4.32L7.49 10.25H5.62C4.31 10.25 3.25 11.31 3.25 12.62V18.39C3.25 19.69 4.32 20.75 5.62 20.75H17.18C18.27 20.75 19.2 19.97 19.39 18.89L20.71 11.39C20.82 10.73 20.64 10.06 20.21 9.55H20.22ZM5.62 19.25C5.14 19.25 4.75 18.86 4.75 18.39V12.62C4.75 12.14 5.14 11.75 5.62 11.75H7.23V19.25H5.62ZM17.92 18.63C17.86 18.99 17.55 19.25 17.18 19.25H8.74V11.15L11.41 4.9C11.45 4.81 11.54 4.74 11.73 4.74C12.42 4.74 12.97 5.3 12.97 5.99V10.24H18.5C18.73 10.24 18.93 10.33 19.07 10.5C19.21 10.67 19.27 10.89 19.23 11.12L17.91 18.62L17.92 18.63Z'));
+    } else if(kind==='alert'){
+      svg.setAttribute('viewBox','-0.5 0 25 25');
+      const path1 = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path1.setAttribute('d','M18.2202 21.25H5.78015C5.14217 21.2775 4.50834 21.1347 3.94373 20.8364C3.37911 20.5381 2.90402 20.095 2.56714 19.5526C2.23026 19.0101 2.04372 18.3877 2.02667 17.7494C2.00963 17.111 2.1627 16.4797 2.47015 15.92L8.69013 5.10999C9.03495 4.54078 9.52077 4.07013 10.1006 3.74347C10.6804 3.41681 11.3346 3.24518 12.0001 3.24518C12.6656 3.24518 13.3199 3.41681 13.8997 3.74347C14.4795 4.07013 14.9654 4.54078 15.3102 5.10999L21.5302 15.92C21.8376 16.4797 21.9907 17.111 21.9736 17.7494C21.9566 18.3877 21.7701 19.0101 21.4332 19.5526C21.0963 20.095 20.6211 20.5381 20.0565 20.8364C19.4919 21.1347 18.8581 21.2775 18.2202 21.25V21.25Z');
+      path1.setAttribute('stroke','currentColor');
+      path1.setAttribute('stroke-width','1.5');
+      path1.setAttribute('stroke-linecap','round');
+      path1.setAttribute('stroke-linejoin','round');
+      path1.setAttribute('fill','none');
+      svg.appendChild(path1);
+      svg.appendChild(p('M10.8809 17.15C10.8809 17.0021 10.9102 16.8556 10.9671 16.7191C11.024 16.5825 11.1074 16.4586 11.2125 16.3545C11.3175 16.2504 11.4422 16.1681 11.5792 16.1124C11.7163 16.0567 11.8629 16.0287 12.0109 16.03C12.2291 16.034 12.4413 16.1021 12.621 16.226C12.8006 16.3499 12.9398 16.5241 13.0211 16.7266C13.1023 16.9292 13.122 17.1512 13.0778 17.3649C13.0335 17.5786 12.9272 17.7745 12.7722 17.9282C12.6172 18.0818 12.4203 18.1863 12.2062 18.2287C11.9921 18.2711 11.7703 18.2494 11.5685 18.1663C11.3666 18.0833 11.1938 17.9426 11.0715 17.7618C10.9492 17.5811 10.8829 17.3683 10.8809 17.15ZM11.2409 14.42L11.1009 9.20001C11.0876 9.07453 11.1008 8.94766 11.1398 8.82764C11.1787 8.70761 11.2424 8.5971 11.3268 8.5033C11.4112 8.40949 11.5144 8.33449 11.6296 8.28314C11.7449 8.2318 11.8697 8.20526 11.9959 8.20526C12.1221 8.20526 12.2469 8.2318 12.3621 8.28314C12.4774 8.33449 12.5805 8.40949 12.6649 8.5033C12.7493 8.5971 12.8131 8.70761 12.852 8.82764C12.8909 8.94766 12.9042 9.07453 12.8909 9.20001L12.7609 14.42C12.7609 14.6215 12.6808 14.8149 12.5383 14.9574C12.3957 15.0999 12.2024 15.18 12.0009 15.18C11.7993 15.18 11.606 15.0999 11.4635 14.9574C11.321 14.8149 11.2409 14.6215 11.2409 14.42Z'));
+    } else if(kind==='flag'){
+      svg.appendChild(p('M5 1C4.44772 1 4 1.44772 4 2V22C4 22.5523 4.44772 23 5 23C5.55228 23 6 22.5523 6 22V15.693L18.8542 10.8727C20.5846 10.2238 20.5846 7.77627 18.8542 7.12739L6 2.30705V2C6 1.44772 5.55228 1 5 1ZM6 4.44305V13.557L17.6526 9.18732C17.8256 9.12243 17.8256 8.87767 17.6526 8.81278L6 4.44305Z'));
+    } else if(kind==='undo'){
+      const path1 = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path1.setAttribute('d','M4 7H15C16.8692 7 17.8039 7 18.5 7.40193C18.9561 7.66523 19.3348 8.04394 19.5981 8.49999C20 9.19615 20 10.1308 20 12C20 13.8692 20 14.8038 19.5981 15.5C19.3348 15.9561 18.9561 16.3348 18.5 16.5981C17.8039 17 16.8692 17 15 17H8.00001M4 7L7 4M4 7L7 10');
+      path1.setAttribute('stroke','currentColor');
+      path1.setAttribute('stroke-width','1.5');
+      path1.setAttribute('stroke-linecap','round');
+      path1.setAttribute('stroke-linejoin','round');
+      path1.setAttribute('fill','none');
+      svg.appendChild(path1);
+    }
+    return svg;
+  }
+
+  // ---------- SENSOR MAP ----------
+  const SENSOR_MAP = new Map([
+    ['6749E44811260028',{deviceNumber:'LS010',binType:'Laundry',location:'Medical Imaging Recovery Holding - L00.218 Dirty Utility'}],
+    ['6749E44644970020',{deviceNumber:'LS011',binType:'Laundry',location:'3.1 Maternity L03.154 Dirty Utility Room'}],
+    ['6749E44779240028',{deviceNumber:'LS012',binType:'Not Deployed',location:'Not Deployed'}],
+    ['6749E44875920023',{deviceNumber:'LS013',binType:'General Waste Bin',location:'L00.138 Emergency Fast Track Sub Dirty Utility'}],
+    ['6749E44876410025',{deviceNumber:'LS014',binType:'Laundry',location:'3.4 Birthing Suite L03.123 Dirty Utility Room'}],
+    ['6749E44789230029',{deviceNumber:'LS015',binType:'Laundry',location:'L2 ICU Dirty Utility Room Number 2'}],
+    ['6749E44058090021',{deviceNumber:'LS016',binType:'Laundry',location:'Ground Floor - Back of House Corridor'}],
+    ['6749E44651400021',{deviceNumber:'LS017',binType:'Laundry Sensor',location:'7.2 L07.029 Dirty Utility Room'}],
+    ['6749E44822180020',{deviceNumber:'LS018',binType:'Laundry Sensor',location:'L01.187 Surgical Dirty Utility'}],
+    ['6749E44914500026',{deviceNumber:'LS019',binType:'Laundry Sensor',location:'L02.225 Sub dirty utility laundry only'}],
+    ['6749E44848600021',{deviceNumber:'LS020',binType:'Laundry Sensor',location:'L2 ICU Dirty Utility Room Number 1'}],
+    ['6749E44736510025',{deviceNumber:'LS021',binType:'Laundry Sensor',location:'6.2 L06.029 Dirty Utility Room'}],
+    ['6749E44814260023',{deviceNumber:'LS022',binType:'General Waste Bin',location:'5.1 Dirty Utility Room'}],
+    ['6749E44970630024',{deviceNumber:'LS023',binType:'General Waste Bin',location:'L01.187 Surgical Dirty Utility'}],
+    ['6749E44461490021',{deviceNumber:'LS024',binType:'Laundry',location:'7.1 L07.123 Dirty Utility Room'}],
+    ['6749E44823250025',{deviceNumber:'LS025',binType:'General Waste',location:'7.1 L07.123 Dirty Utility Room'}],
+    ['6749E44317950025',{deviceNumber:'LS026',binType:'General Waste',location:'7.1 L07.185 Sub Dirty Utility Room'}],
+    ['6749E44949800026',{deviceNumber:'LS027',binType:'General Waste',location:'Medical Imaging Recovery Holding - L00.218 Dirty Utility'}],
+    ['6749E44667280020',{deviceNumber:'LS028',binType:'General Waste Bin 2',location:'Level 1 Theatres Waste  Room'}],
+    ['6749E44839500026',{deviceNumber:'LS029',binType:'General Waste Bin',location:'L09.185 Sub Dirty Utility'}],
+    ['6749F03607410025',{deviceNumber:'LS030',binType:'Not Deployed',location:'Not Deployed'}],
+    ['6749E44866560023',{deviceNumber:'LS031',binType:'Laundry',location:'L09.029 Dirty Utility Room - Ward 9.2'}],
+    ['6749E44871050025',{deviceNumber:'LS032',binType:'Not Deployed',location:'Not Deployed'}],
+    ['6749E44877850025',{deviceNumber:'LS033',binType:'Laundry',location:'4.1 L04.132 Dirty Utility'}],
+    ['6749E44651980020',{deviceNumber:'LS034',binType:'Laundry',location:'6.1 L06.123 Dirty Utility Room'}],
+    ['6749E44216230024',{deviceNumber:'LS035',binType:'Laundry',location:'3.2 Specialist Clinics Sub Dirty Laundry Room'}],
+    ['6749E44785010025',{deviceNumber:'LS036',binType:'General Waste',location:'8.1 L08.185 Sub Dirty Utility Room'}],
+    ['6749E44628140023',{deviceNumber:'LS037',binType:'Not Deployed',location:'Not Deployed'}],
+    ['6749E44507130029',{deviceNumber:'LS038',binType:'Laundry',location:'Level 1 Theatres Waste  Room'}],
+    ['6749E44937630024',{deviceNumber:'LS039',binType:'General Waste Bin',location:'L00.048 Sub Dirty Utility Emergency'}],
+    ['6749E44026910025',{deviceNumber:'LS040',binType:'General Waste Bin',location:'Emergency Short Stay - L00.181 Dirty Utility'}],
+    ['6749E44568770024',{deviceNumber:'LS041',binType:'Laundry',location:'5.3 L05.032 Dirty Utility Room'}],
+    ['6749E44833610025',{deviceNumber:'LS042',binType:'Laundry',location:'5.2 L05.019 Sleep Lab Clean Room'}],
+    ['6749E44728740028',{deviceNumber:'LS043',binType:'General Waste Bin',location:'L02.014 Cardiology Dirty Utility Room - Ward 2.2'}],
+    ['6749E44969790021',{deviceNumber:'LS044',binType:'General Waste Bin',location:'5.1 Sub Dirty Utility Room'}],
+    ['6749E44730060023',{deviceNumber:'LS045',binType:'Not Deployed',location:'Not Deployed'}],
+    ['6749E44562710025',{deviceNumber:'LS046',binType:'Laundry',location:'L02.014 Cardiology Dirty Utility Room - Ward 2.2'}],
+    ['6749E44941140028',{deviceNumber:'LS047',binType:'General Waste Bin',location:'6.2 L06.004 Sub Dirty Utility Room'}],
+    ['6749E44750810025',{deviceNumber:'LS048',binType:'General Waste',location:'6.1 L06.123 Dirty Utility Room'}],
+    ['6749E44885910025',{deviceNumber:'LS049',binType:'General Waste Bin',location:'7.2 L07.029 Dirty Utility Room'}],
+    ['6749E44937150025',{deviceNumber:'LS050',binType:'General Waste Bin',location:'L02.225 Sub Dirty Utility Room (just bin)'}],
+    ['6749E44024400021',{deviceNumber:'LS051',binType:'General Waste',location:'3.1 Maternity L03.154 Dirty Utility Room'}],
+    ['6749E44570590021',{deviceNumber:'LS052',binType:'General Waste',location:'3.2 Specialist Clinics Dirty Utility Room'}],
+    ['6749E44571520023',{deviceNumber:'LS053',binType:'General Waste Bin',location:'9.2 L09.004 Sub Dirty Utility Room'}],
+    ['6749E44732060023',{deviceNumber:'LS054',binType:'General Waste Bin',location:'L2 ICU Dirty Utility Room Number 2'}],
+    ['6749E44215440023',{deviceNumber:'LS055',binType:'Laundry Sensor',location:'Level 2 2.2 Cardiology - IPU - Sub Dirty Utility'}],
+    ['6749E17441790021',{deviceNumber:'LS056',binType:'Laundry',location:'Ward 9.1 L09.123 Dirty Utility Room'}],
+    ['6749E44355400021',{deviceNumber:'LS057',binType:'Not Deployed',location:'Not Deployed'}],
+    ['6749E44902430024',{deviceNumber:'LS058',binType:'Laundry Sensor',location:'Emergency Short Stay - L00.181 Dirty Utility'}],
+    ['6749E44646170020',{deviceNumber:'LS059',binType:'Not Deployed',location:'Not Deployed'}],
+    ['6749E44654070020',{deviceNumber:'LS060',binType:'General Waste Bin',location:'L00.078 Main Emergency - Dirty Utility Room'}],
+    ['6749E44732620023',{deviceNumber:'LS061',binType:'General Waste Bin',location:'L2 ICU Dirty Utility Room Number 1'}],
+    ['6749E44930960023',{deviceNumber:'LS062',binType:'General Waste Bin 1',location:'Level 1 Theatres Waste  Room'}],
+    ['6749E44832860023',{deviceNumber:'LS063',binType:'General Waste Bin',location:'8.2 L08.004 Sub Dirty Utility Room'}],
+    ['6749E44943030024',{deviceNumber:'LS064',binType:'General Waste Bin',location:'5.3 L05.032 Dirty Utility Room'}],
+    ['6749E44789460023',{deviceNumber:'LS065',binType:'General Waste',location:'3.4 Birthing Suite L03.123 Dirty Utility Room'}],
+    ['6749E44785140028',{deviceNumber:'LS066',binType:'General Waste Bin',location:'Level 2 2.2 Cardiology - IPU - Sub Dirty Utility'}],
+    ['6749E44070620023',{deviceNumber:'LS067',binType:'Laundry',location:'5.1 Dirty Utility Room'}],
+    ['6749E44730360023',{deviceNumber:'LS068',binType:'General Waste Bin',location:'7.2 L07.004 Sub Dirty Utility Room'}],
+    ['6749E44839360023',{deviceNumber:'LS069',binType:'General Waste Bin',location:'5.2 L05.019 Sleep Lab Clean Room'}],
+    ['6749E44422150025',{deviceNumber:'LS070',binType:'General Waste Bin',location:'L02.? ICU Sub Dirty Utility Room'}],
+    ['6749E44585990021',{deviceNumber:'LS071',binType:'Not Deployed',location:'Not Deployed'}],
+    ['6749E44658860028',{deviceNumber:'LS072',binType:'General Waste',location:'4.1 L04.132 Dirty Utility Room'}],
+    ['6749E44079220028',{deviceNumber:'LS073',binType:'General Waste',location:'4.1 L04.208 Sub Dirty Utility Room'}],
+    ['6749E44599910025',{deviceNumber:'LS074',binType:'General Waste',location:'6.1 L06.185 Sub Dirty Utility Room'}],
+    ['6749E44792270020',{deviceNumber:'LS075',binType:'General Waste Bin',location:'4.3 Day Oncology L04.049 Dirty Utility'}],
+    ['6749E44923050025',{deviceNumber:'LS076',binType:'General Waste Bin',location:'6.2 L06.029 Dirty Utility Room'}],
+    ['6749E44886560028',{deviceNumber:'LS077',binType:'Laundry',location:'4.3 L04.049 Utility Room'}],
+  ]);
+  function mapBinTypeToType(s){ const v=String(s||'').toLowerCase(); return v.includes('laundry') ? 'laundry' : 'bin'; }
+
+  // ---------- STATE ----------
+  let devices = [];
+  let ackRows = [];
+  let latestActionById = new Map();
+  let recentActions = new Map();
+  let currentTab = 'alarms';
+  let query = '';
+  
+  // Collapse state management
+  const COLLAPSE_STATE_KEY = 'boxhill_collapse_state';
+  
+  function getCollapseState(sectionId){
+    try {
+      const state = JSON.parse(localStorage.getItem(COLLAPSE_STATE_KEY) || '{}');
+      return state[sectionId] === true;
+    } catch {
+      return false;
+    }
+  }
+  
+  function setCollapseState(sectionId, isCollapsed){
+    try {
+      const state = JSON.parse(localStorage.getItem(COLLAPSE_STATE_KEY) || '{}');
+      state[sectionId] = isCollapsed;
+      localStorage.setItem(COLLAPSE_STATE_KEY, JSON.stringify(state));
+    } catch(e) {
+      console.warn('Failed to save collapse state:', e);
+    }
+  }
+
+  // ---------- HELPERS ----------
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  
+  function formatTimestamp(timestamp) {
+    if (!timestamp) return '–';
+    const date = new Date(timestamp);
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    let hours = date.getHours();
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    return `${day}/${month}/${year} ${hours}:${minutes} ${ampm}`;
+  }
+  
+  function distanceToLevelPct(distance_mm, type = 'bin'){ 
+    const d = Number(distance_mm); 
+    if(!Number.isFinite(d)) return undefined;
+    
+    let DIST_MM_FULL, DIST_MM_EMPTY;
+    if(type === 'laundry') {
+      DIST_MM_FULL = LAUNDRY_DIST_MM_FULL;
+      DIST_MM_EMPTY = LAUNDRY_DIST_MM_EMPTY;
+    } else {
+      DIST_MM_FULL = BIN_DIST_MM_FULL;
+      DIST_MM_EMPTY = BIN_DIST_MM_EMPTY;
+    }
+    
+    const span = (DIST_MM_EMPTY - DIST_MM_FULL); 
+    if(span <= 0) return undefined; 
+    const pct = 100 * (1 - (d - DIST_MM_FULL) / span); 
+    return Math.round(clamp(pct, 0, 100)); 
+  }
+  
+  async function fetchText(url){ 
+    const r=await fetch(url,{cache:'no-store'}); 
+    if(!r.ok) throw new Error(`fetch ${r.status}`); 
+    return r.text(); 
+  }
+
+  // ---------- TOAST ----------
+  function showToast(message, type = 'info') {
+    const existing = document.getElementById('toast');
+    if (existing) existing.remove();
+    
+    const toast = document.createElement('div');
+    toast.id = 'toast';
+    toast.textContent = message;
+    toast.style.cssText = `
+      position:fixed;top:80px;right:16px;z-index:10000;
+      background:${type === 'error' ? '#ff453a' : type === 'success' ? '#34c759' : '#0a84ff'};
+      color:white;padding:12px 20px;border-radius:12px;
+      box-shadow:0 4px 12px rgba(0,0,0,0.2);
+      font-size:14px;font-weight:600;
+      animation:slideIn 0.3s ease-out;
+    `;
+    
+    if (!document.getElementById('toast-style')) {
+      const style = document.createElement('style');
+      style.id = 'toast-style';
+      style.textContent = '@keyframes slideIn{from{transform:translateX(400px);opacity:0}to{transform:translateX(0);opacity:1}}';
+      document.head.appendChild(style);
+    }
+    
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.style.animation = 'slideIn 0.3s ease-out reverse';
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  }
+
+  // ---------- LOADERS ----------
+  async function loadSensors(){
+    const text = await fetchText(SENSOR_CSV_URL);
+    const rows = parseCSV(text, { header:true, skipEmptyLines:true });
+    const bySn = new Map();
+    const tsOf = (s)=>{ const t=Date.parse(s); return isNaN(t)?0:t; };
+    
+    for (const r of rows){
+      const sn = r.sn || r.SN || r.serial || r.device_sn; 
+      if(!sn) continue;
+      const ts = r.timestamp_utc || r.timestamp || r.time || r.ts || '';
+      const prev = bySn.get(sn);
+      if (!prev || tsOf(ts) >= tsOf(prev.timestamp_utc || prev.timestamp || prev.time || prev.ts || '')) {
+        bySn.set(sn, r);
+      }
+    }
+    
+    devices = Array.from(bySn.entries()).map(([sn, r])=>{
+      const map = SENSOR_MAP.get(sn);
+      const id = map?.deviceNumber || sn;
+      const name = map?.location || r.position || sn;
+      const type = map ? mapBinTypeToType(map.binType) : 'bin';
+      const level = distanceToLevelPct(r.distance_mm, type);
+      const timestamp = r.timestamp_utc || r.timestamp || new Date().toISOString();
+      return { id, sn, name, type, level, timestamp, raw:r };
+    }).filter(d=>{ 
+      if (EXCLUDED_SNS.has(d.sn)) return false; // ⬅️ exclude listed serials
+      const m=SENSOR_MAP.get(d.sn); 
+      return !m || String(m.binType).toLowerCase()!=='not deployed'; 
+    });
+  }
+
+  async function loadAcks(){
+    const text = await fetchText(ACK_CSV_URL);
+    ackRows = parseCSV(text, { header:true, skipEmptyLines:true });
+    buildLatestActions();
+  }
+
+  function buildLatestActions(){
+    const latest = new Map();
+    const tsOf = (s)=>{ const t=Date.parse(s); return isNaN(t)?0:t; };
+    
+    for (const r of ackRows){
+      const action = String(r.action || r.Action || (r.ackedAt?'ACK':r.deackedAt?'DEACK':'ACK')).toUpperCase();
+      let id = r.deviceId || r.id || '';
+      if(!id && r.sn){ const m=SENSOR_MAP.get(r.sn); if(m?.deviceNumber) id=m.deviceNumber; }
+      if(!id) continue;
+      
+      const ts = r.deackTimestamp || r.ackTimestamp || r.ackedAt || r.timestamp || r.time || '';
+      const prev = latest.get(id);
+      if(!prev || tsOf(ts) >= (prev.ts||0)) {
+        latest.set(id,{val:action, ts:tsOf(ts)});
+      }
+    }
+    
+    const now = Date.now();
+    for (const [id, entry] of recentActions.entries()) {
+      if (now - entry.timestamp < RECENT_ACTION_PROTECTION_MS) {
+        latest.set(id, {val: entry.action, ts: entry.timestamp});
+      } else {
+        recentActions.delete(id);
+      }
+    }
+    
+    latestActionById = new Map(Array.from(latest.entries()).map(([k,v])=>[k,v.val]));
+  }
+
+  // Auto-deacknowledge alarms that have cleared
+  async function autoDeacknowledgeClearedAlarms(){
+    const clearedAlarms = [];
+    
+    for(const d of devices){
+      const action = latestActionById.get(d.id);
+      if(action !== 'ACK') continue;
+      
+      const thr = thresholds[d.type] ?? 25;
+      const inAlarm = (d.level ?? 101) <= thr;
+      
+      if(!inAlarm){
+        clearedAlarms.push(d);
+      }
+    }
+    
+    if(clearedAlarms.length > 0){
+      console.log(`Auto-deacknowledging ${clearedAlarms.length} cleared alarm(s):`, clearedAlarms.map(d => d.id));
+      
+      for(const d of clearedAlarms){
+        recentActions.set(d.id, {action: 'DEACK', timestamp: Date.now()});
+        latestActionById.set(d.id, 'DEACK');
+        
+        const payload = {
+          action: "DEACK",
+          deviceId: d.id,
+          deviceName: d.name,
+          deviceType: d.type,
+          level: d.level,
+          threshold: thresholds[d.type] ?? 25,
+          user: "system",
+          site: "Box Hill",
+          alarmTimestamp: d.timestamp,
+          deackTimestamp: new Date().toISOString(),
+          source: "auto-deack"
+        };
+        
+        postAction(payload).catch(e => {
+          console.warn('Failed to log auto-deack for', d.id, e);
+        });
+      }
+      
+      if(clearedAlarms.length === 1){
+        showToast(`✓ Auto-cleared: ${clearedAlarms[0].id}`, 'success');
+      } else {
+        showToast(`✓ Auto-cleared ${clearedAlarms.length} alarms`, 'success');
+      }
+    }
+    
+    return clearedAlarms.length;
+  }
+
+  // ---------- ACTIONS ----------
+  async function postAction(payload){
+    if (!ACKS_ENDPOINT) {
+      console.error('ACKS_ENDPOINT not configured!');
+      showToast('❌ Logging not configured', 'error');
+      return false;
+    }
+    
+    try {
+      console.log('Posting acknowledgement:', payload);
+      const res = await fetch(ACKS_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+      });
+      
+      const result = await res.json();
+      console.log('Server response:', result);
+      
+      if (result.ok) {
+        return true;
+      } else {
+        console.error('Server error:', result.error);
+        showToast('Server error: ' + (result.error || 'Unknown'), 'error');
+        return false;
+      }
+    } catch (e) {
+      console.error('POST failed:', e);
+      showToast('Failed to log acknowledgement', 'error');
+      return false;
+    }
+  }
+
+  async function doAck(d, btn){
+    recentActions.set(d.id, {action: 'ACK', timestamp: Date.now()});
+    latestActionById.set(d.id, 'ACK');
+    render();
+    
+    if (btn) btn.disabled = true;
+    
+    const payload = {
+      action: "ACK",
+      deviceId: d.id,
+      deviceName: d.name,
+      deviceType: d.type,
+      level: d.level,
+      threshold: thresholds[d.type] ?? 25,
+      user: "scott",
+      site: "Box Hill",
+      alarmTimestamp: d.timestamp,
+      ackTimestamp: new Date().toISOString(),
+      source: "dashboard"
+    };
+    
+    const success = await postAction(payload);
+    
+    if (!success) {
+      recentActions.delete(d.id);
+      latestActionById.delete(d.id);
+      showToast(`❌ Failed to acknowledge ${d.id}`, 'error');
+      render();
+    } else {
+      showToast(`✓ Acknowledged ${d.id}`, 'success');
+    }
+  }
+
+  async function doDeack(d, btn){
+    recentActions.set(d.id, {action: 'DEACK', timestamp: Date.now()});
+    latestActionById.set(d.id, 'DEACK');
+    render();
+    
+    if (btn) btn.disabled = true;
+    
+    const payload = {
+      action: "DEACK",
+      deviceId: d.id,
+      deviceName: d.name,
+      deviceType: d.type,
+      level: d.level,
+      threshold: thresholds[d.type] ?? 25,
+      user: "scott",
+      site: "Box Hill",
+      alarmTimestamp: d.timestamp,
+      deackTimestamp: new Date().toISOString(),
+      source: "dashboard"
+    };
+    
+    const success = await postAction(payload);
+    
+    if (!success) {
+      recentActions.delete(d.id);
+      latestActionById.delete(d.id);
+      showToast(`❌ Failed to deacknowledge ${d.id}`, 'error');
+      render();
+    } else {
+      showToast(`↻ Deacknowledged ${d.id}`, 'success');
+    }
+  }
+
+  // ---------- RENDER DEVICE CARD ----------
+  function renderDeviceCard(d){
+    const card = document.createElement('div');
+    card.className = 'card';
+    
+    const device = document.createElement('div');
+    device.className = 'device';
+    
+    const thr = thresholds[d.type] ?? 25;
+    const inAlarm = (d.level ?? 101) <= thr;
+    const isAcked = latestActionById.get(d.id) === 'ACK';
+    
+    let badgeText = 'Normal';
+    let badgeClass = 'normal';
+    if(d.level != null){
+      if(d.level <= thr){
+        badgeText = isAcked ? 'Acknowledged' : 'Full';
+        badgeClass = isAcked ? 'acked' : 'low';
+      } else if(d.level >= 75){
+        badgeText = 'Empty';
+        badgeClass = 'empty';
+      }
+    }
+    
+    // Title row
+    const titleRow = document.createElement('div');
+    titleRow.className = 'title-row';
+    
+    const deviceName = document.createElement('div');
+    deviceName.className = 'device-name';
+    deviceName.textContent = d.name;
+    
+    const badge = document.createElement('span');
+    badge.className = `badge ${badgeClass}`;
+    badge.textContent = badgeText;
+    
+    titleRow.appendChild(deviceName);
+    titleRow.appendChild(badge);
+    device.appendChild(titleRow);
+    
+    // Level display
+    const levelDisplay = document.createElement('div');
+    levelDisplay.className = 'level-display';
+    
+    const level = document.createElement('div');
+    level.className = 'level';
+    level.textContent = d.level != null ? `${d.level}%` : '–';
+    
+    const thresholdLabel = document.createElement('div');
+    thresholdLabel.className = 'threshold-label';
+    thresholdLabel.textContent = `Alarm at ≤${thr}%`;
+    
+    levelDisplay.appendChild(level);
+    levelDisplay.appendChild(thresholdLabel);
+    device.appendChild(levelDisplay);
+    
+    // Progress bar
+    const bar = document.createElement('div');
+    bar.className = `bar ${inAlarm ? 'danger' : d.level != null && d.level >= 75 ? 'empty' : 'normal'}`;
+    
+    const fill = document.createElement('div');
+    fill.className = 'fill';
+    fill.style.width = d.level != null ? `${d.level}%` : '0%';
+    
+    bar.appendChild(fill);
+    device.appendChild(bar);
+    
+    // Metadata
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    
+    const metaLeft = document.createElement('div');
+    metaLeft.className = 'meta-left';
+    metaLeft.textContent = d.id;
+    
+    const metaRight = document.createElement('div');
+    metaRight.className = 'meta-right';
+    metaRight.textContent = formatTimestamp(d.timestamp);
+    
+    meta.appendChild(metaLeft);
+    meta.appendChild(metaRight);
+    device.appendChild(meta);
+    
+    // Action buttons (only for alarms)
+    if(inAlarm){
+      const actionRow = document.createElement('div');
+      actionRow.className = 'action-row';
+      
+      if(!isAcked){
+        const ackBtn = document.createElement('button');
+        ackBtn.className = 'action-btn';
+        ackBtn.title = 'Acknowledge alarm';
+        ackBtn.appendChild(createIcon('flag'));
+        ackBtn.onclick = (e) => { e.stopPropagation(); doAck(d, ackBtn); };
+        actionRow.appendChild(ackBtn);
+      } else {
+        const deackBtn = document.createElement('button');
+        deackBtn.className = 'action-btn success';
+        deackBtn.title = 'Deacknowledge alarm';
+        deackBtn.appendChild(createIcon('undo'));
+        deackBtn.onclick = (e) => { e.stopPropagation(); doDeack(d, deackBtn); };
+        actionRow.appendChild(deackBtn);
+      }
+      
+      device.appendChild(actionRow);
+    }
+    
+    card.appendChild(device);
+    return card;
+  }
+
+  // ---------- RENDER ALARM SECTION ----------
+  function renderAlarmSection(title, devices, isAcked){
+    if(!devices.length) return null;
+    
+    const sectionId = `alarms-${isAcked ? 'acked' : 'unacked'}-${currentTab}`;
+    const isCollapsed = getCollapseState(sectionId);
+    
+    const section = document.createElement('div');
+    section.className = 'alarms-section';
+    
+    const header = document.createElement('div');
+    header.className = `alarms-header${isCollapsed ? ' collapsed' : ''}`;
+    
+    const h2 = document.createElement('h2');
+    const icon = isAcked ? '🟠' : '🔴';
+    const countClass = isAcked ? 'alarm-count acked-count' : 'alarm-count';
+    h2.innerHTML = `${icon} ${title} <span class="${countClass}">${devices.length}</span>`;
+    
+    const chevron = createIcon('chevron');
+    chevron.className = 'collapse-icon';
+    h2.appendChild(chevron);
+    
+    header.appendChild(h2);
+    
+    const table = document.createElement('table');
+    table.className = 'alarms-table';
+    if(isCollapsed) table.style.display = 'none';
+    
+    table.innerHTML = `
+      <thead>
+        <tr>
+          <th>Device</th>
+          <th>Status</th>
+          <th>Type</th>
+          <th>Time</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+    `;
+    
+    const tbody = document.createElement('tbody');
+    devices.forEach(d => {
+      const row = document.createElement('tr');
+      
+      const thr = thresholds[d.type]??25;
+      let statusText = '–';
+      let statusClass = '';
+      if(d.level != null) {
+        if(d.level <= thr) {
+          statusText = 'Full';
+          statusClass = 'full';
+        } else if(d.level >= 75) {
+          statusText = 'Empty';
+          statusClass = 'empty';
+        } else {
+          statusText = 'Normal';
+          statusClass = 'normal';
+        }
+      }
+      
+      row.innerHTML = `
+        <td>
+          <div class="table-device-name">${d.name}</div>
+          <div class="table-time">${d.id}</div>
+        </td>
+        <td><span class="table-status ${statusClass}">${statusText}</span></td>
+        <td><span class="table-badge ${d.type}">${d.type}</span></td>
+        <td class="table-time">${formatTimestamp(d.timestamp)}</td>
+        <td class="table-action"></td>
+      `;
+      
+      const actionCell = row.querySelector('.table-action');
+      
+      if(!isAcked){
+        const ackBtn = document.createElement('button');
+        ackBtn.className = 'action-btn';
+        ackBtn.title = 'Acknowledge alarm';
+        ackBtn.appendChild(createIcon('flag'));
+        ackBtn.onclick = (e) => { e.stopPropagation(); doAck(d, ackBtn); };
+        actionCell.appendChild(ackBtn);
+      } else {
+        const deackBtn = document.createElement('button');
+        deackBtn.className = 'action-btn success';
+        deackBtn.title = 'Deacknowledge alarm';
+        deackBtn.appendChild(createIcon('undo'));
+        deackBtn.onclick = (e) => { e.stopPropagation(); doDeack(d, deackBtn); };
+        actionCell.appendChild(deackBtn);
+      }
+      
+      tbody.appendChild(row);
+    });
+    
+    table.appendChild(tbody);
+    section.appendChild(header);
+    section.appendChild(table);
+    
+    header.onclick = () => {
+      const isNowCollapsed = header.classList.toggle('collapsed');
+      if(isNowCollapsed){
+        table.style.display = 'none';
+      } else {
+        table.style.display = '';
+      }
+      setCollapseState(sectionId, isNowCollapsed);
+    };
+    
+    return section;
+  }
+
+  // ---------- RENDER NORMAL DEVICES TABLE ----------
+  function renderNormalDevicesTable(devices){
+    if(!devices.length) return null;
+    
+    const sectionId = `normal-${currentTab}`;
+    const isCollapsed = getCollapseState(sectionId);
+    
+    const section = document.createElement('div');
+    section.className = 'alarms-section full-width';
+    
+    const header = document.createElement('div');
+    header.className = `alarms-header${isCollapsed ? ' collapsed' : ''}`;
+    
+    const h2 = document.createElement('h2');
+    h2.innerHTML = `Normal Devices <span class="alarm-count" style="background:#6b7280">${devices.length}</span>`;
+    
+    const chevron = createIcon('chevron');
+    chevron.className = 'collapse-icon';
+    h2.appendChild(chevron);
+    
+    header.appendChild(h2);
+    
+    const table = document.createElement('table');
+    table.className = 'alarms-table';
+    if(isCollapsed) table.style.display = 'none';
+    
+    table.innerHTML = `
+      <thead>
+        <tr>
+          <th>Device</th>
+          <th>Status</th>
+          <th>Type</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+    `;
+    
+    const tbody = document.createElement('tbody');
+    devices.forEach(d => {
+      const row = document.createElement('tr');
+      
+      const thr = thresholds[d.type]??25;
+      let statusText = '–';
+      let statusClass = '';
+      if(d.level != null) {
+        if(d.level <= thr) {
+          statusText = 'Full';
+          statusClass = 'full';
+        } else if(d.level >= 75) {
+          statusText = 'Empty';
+          statusClass = 'empty';
+        } else {
+          statusText = 'Normal';
+          statusClass = 'normal';
+        }
+      }
+      
+      row.innerHTML = `
+        <td>
+          <div class="table-device-name">${d.name}</div>
+          <div class="table-time">${d.id}</div>
+        </td>
+        <td><span class="table-status ${statusClass}">${statusText}</span></td>
+        <td><span class="table-badge ${d.type}">${d.type}</span></td>
+        <td class="table-time">${formatTimestamp(d.timestamp)}</td>
+      `;
+      
+      tbody.appendChild(row);
+    });
+    
+    table.appendChild(tbody);
+    section.appendChild(header);
+    section.appendChild(table);
+    
+    header.onclick = () => {
+      const isNowCollapsed = header.classList.toggle('collapsed');
+      if(isNowCollapsed){
+        table.style.display = 'none';
+      } else {
+        table.style.display = '';
+      }
+      setCollapseState(sectionId, isNowCollapsed);
+    };
+    
+    return section;
+  }
+
+  // ---------- RENDER ALARMS TABLE ----------
+  function renderAlarmsTable(){
+    const grid=document.getElementById('grid');
+    const empty=document.getElementById('empty');
+    
+    grid.innerHTML='';
+    empty.classList.add('hidden');
+    
+    const allAlarms = devices.filter(d=>{
+      const thr=thresholds[d.type]??25;
+      return (d.level??101)<=thr;
+    });
+    
+    if(!allAlarms.length){
+      empty.textContent = 'No alarms found.';
+      empty.classList.remove('hidden');
+      return;
+    }
+    
+    const unacked = allAlarms.filter(d => latestActionById.get(d.id) !== 'ACK');
+    const acked = allAlarms.filter(d => latestActionById.get(d.id) === 'ACK');
+    
+    const alarmsGrid = document.createElement('div');
+    alarmsGrid.className = 'alarms-grid';
+    
+    const unackedSection = renderAlarmSection('Unacknowledged Alarms', unacked, false);
+    const ackedSection = renderAlarmSection('Acknowledged Alarms', acked, true);
+    
+    if(unackedSection) alarmsGrid.appendChild(unackedSection);
+    if(ackedSection) alarmsGrid.appendChild(ackedSection);
+    
+    grid.appendChild(alarmsGrid);
+  }
+
+  // ---------- UPDATE SUMMARY ----------
+  function updateSummary(){
+    const total = devices.length;
+    let alarmCount = 0, acknowledgedCount = 0, unacknowledgedCount = 0, okCount = 0;
+    let binsTotal = 0, binsLow = 0, laundryTotal = 0, laundryLow = 0;
+    
+    for(const d of devices){
+      const thr = thresholds[d.type] ?? 25;
+      const inAlarm = (d.level ?? 101) <= thr;
+      const isAcked = latestActionById.get(d.id) === 'ACK';
+      
+      if(inAlarm){
+        alarmCount++;
+        if(isAcked) acknowledgedCount++; else unacknowledgedCount++;
+      } else {
+        okCount++;
+      }
+      
+      if(d.type === 'bin'){ binsTotal++; if(inAlarm) binsLow++; }
+      else if(d.type === 'laundry'){ laundryTotal++; if(inAlarm) laundryLow++; }
+    }
+    
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-unacked').textContent = unacknowledgedCount;
+    document.getElementById('stat-acked').textContent = acknowledgedCount;
+    document.getElementById('stat-ok').textContent = okCount;
+    document.getElementById('stat-bins').textContent = binsTotal;
+    document.getElementById('stat-bins-sub').textContent = `${binsLow} full`;
+    document.getElementById('stat-laundry').textContent = laundryTotal;
+    document.getElementById('stat-laundry-sub').textContent = `${laundryLow} full`;
+  }
+
+  // ---------- FILTER AND SORT ----------
+  function filterSortDevices(devs){
+    const q=(query||'').toLowerCase();
+    const list = devs.filter(d=>{
+      if(currentTab==='bins' && d.type!=='bin') return false;
+      if(currentTab==='laundry' && d.type!=='laundry') return false;
+      if(currentTab==='alarms'){ 
+        const thr=thresholds[d.type]??25; 
+        if(!((d.level??101) <= thr)) return false; 
+      }
+      if(!q) return true;
+      return (d.name?.toLowerCase().includes(q) || d.id?.toLowerCase().includes(q) || (d.type||'').includes(q));
+    });
+    
+    return list.sort((a,b)=>{
+      const thrA=thresholds[a.type]??25, thrB=thresholds[b.type]??25;
+      const alarmA=(a.level??101)<=thrA?1:0, alarmB=(b.level??101)<=thrB?1:0;
+      if(alarmA!==alarmB) return alarmB-alarmA;
+      return (a.level??0)-(b.level??0);
+    });
+  }
+
+  // ---------- MAIN RENDER ----------
+  function render(){
+    updateSummary();
+    
+    if(currentTab === 'alarms'){
+      renderAlarmsTable();
+      return;
+    }
+    
+    // For non-alarm tabs, render cards + tables
+    const grid=document.getElementById('grid');
+    const empty=document.getElementById('empty');
+    const list=filterSortDevices(devices);
+    
+    grid.innerHTML='';
+    empty.classList.add('hidden');
+    
+    if(!list.length){ empty.classList.remove('hidden'); return; }
+    
+    const alarms = list.filter(d=>{ const thr=thresholds[d.type]??25; return (d.level??101)<=thr; });
+    const normal = list.filter(d=>{ const thr=thresholds[d.type]??25; return (d.level??101)>thr; });
+    
+    // Render alarm cards if any
+    if(alarms.length > 0){
+      const sectionId = `alarm-cards-${currentTab}`;
+      const isCollapsed = getCollapseState(sectionId);
+      
+      const section = document.createElement('div');
+      section.className = 'alarms-section full-width';
+      section.style.marginBottom = '16px';
+      
+      const header = document.createElement('div');
+      header.className = `alarms-header${isCollapsed ? ' collapsed' : ''}`;
+      
+      const h2 = document.createElement('h2');
+      h2.innerHTML = `Alarms <span class="alarm-count">${alarms.length}</span>`;
+      
+      const chevron = createIcon('chevron');
+      chevron.className = 'collapse-icon';
+      h2.appendChild(chevron);
+      
+      header.appendChild(h2);
+      
+      const cardsContainer = document.createElement('div');
+      cardsContainer.className = 'cards-grid';
+      cardsContainer.style.padding = '16px';
+      if(isCollapsed) cardsContainer.style.display = 'none';
+      
+      alarms.forEach(d => cardsContainer.appendChild(renderDeviceCard(d)));
+      
+      header.onclick = () => {
+        const nowCollapsed = header.classList.toggle('collapsed');
+        if(nowCollapsed){
+          cardsContainer.style.display = 'none';
+        } else {
+          cardsContainer.style.display = 'grid';
+        }
+        setCollapseState(sectionId, nowCollapsed);
+      };
+      
+      section.appendChild(header);
+      section.appendChild(cardsContainer);
+      grid.appendChild(section);
+    }
+    
+    // Render normal devices table
+    if(normal.length > 0){
+      const normalTable = renderNormalDevicesTable(normal);
+      if(normalTable) grid.appendChild(normalTable);
+    }
+  }
+
+  // ---------- WIRING ----------
+  function wire(){
+    const searchEl=document.getElementById('search');
+    if(searchEl){ 
+      let t; 
+      searchEl.addEventListener('input',e=>{ 
+        clearTimeout(t); 
+        t=setTimeout(()=>{ query=e.target.value; render(); },80); 
+      }); 
+    }
+    
+    document.querySelectorAll('.tabs .tab').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const parent=btn.parentElement; 
+        parent.querySelectorAll('.tab').forEach(b=>b.classList.remove('active')); 
+        btn.classList.add('active');
+        currentTab=btn.dataset.tab||'all';
+        parent.querySelectorAll('.tab').forEach(b=> b.setAttribute('aria-pressed', b.classList.contains('active')));
+        refreshData();
+      });
+    });
+    
+    const rf=document.getElementById('btn-refresh'); 
+    if(rf) rf.onclick=()=>refreshData();
+  }
+
+  function refreshData(){
+    return Promise.all([loadSensors(), loadAcks()])
+      .then(async ()=>{ 
+        await autoDeacknowledgeClearedAlarms();
+        render();
+        
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString();
+        const lastUpdated = document.getElementById('last-updated');
+        const deviceCount = document.getElementById('device-count');
+        
+        if (lastUpdated) {
+          lastUpdated.textContent = `Last updated: ${timeStr}`;
+        }
+        
+        if (deviceCount) {
+          const filtered = filterSortDevices(devices);
+          const alarmsInView = filtered.filter(d=>{
+            const thr=thresholds[d.type]??25;
+            return (d.level??101)<=thr;
+          }).length;
+          const normalInView = filtered.length - alarmsInView;
+          
+          if(currentTab === 'alarms'){
+            deviceCount.textContent = `Showing ${filtered.length} alarms`;
+          } else {
+            deviceCount.textContent = `Showing ${filtered.length} devices (${alarmsInView} alarms, ${normalInView} normal)`;
+          }
+        }
+      })
+      .catch(e=>{ 
+        console.warn('refresh failed', e); 
+        showToast('Failed to refresh data', 'error'); 
+        render(); 
+      });
+  }
+
+  // ---------- AUTO-REFRESH ----------
+  let autoRefreshInterval = null;
+  const AUTO_REFRESH_MS = 60000;
+  
+  function startAutoRefresh() {
+    if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+    autoRefreshInterval = setInterval(() => {
+      console.log('Auto-refreshing data...');
+      refreshData();
+    }, AUTO_REFRESH_MS);
+    console.log('Auto-refresh enabled: every ' + (AUTO_REFRESH_MS / 1000) + ' seconds');
+  }
+  
+  function stopAutoRefresh() {
+    if (autoRefreshInterval) {
+      clearInterval(autoRefreshInterval);
+      autoRefreshInterval = null;
+      console.log('Auto-refresh disabled');
+    }
+  }
+
+  // ---------- BOOT ----------
+  wire();
+  refreshData();
+  startAutoRefresh();
+
+  console.log('%c✓ Dashboard loaded with optimistic updates', 'color: green; font-weight: bold;');
+  console.log('Endpoint:', ACKS_ENDPOINT);
+  console.log('Auto-refresh: Every 60 seconds');
+  console.log('Recent action protection: 2 minutes');
+  console.log('Auto-deacknowledge: Enabled');
+  console.log('Sensor distance ranges:');
+  console.log('  - Bins: 120mm (full) to 900mm (empty)');
+  console.log('  - Laundry: 500mm (full) to 2700mm (empty)');
+
+  // CSV tests
+  (function csvTests(){
+    const cases = [
+      {name:'LF', text:'a,b\n1,2\n3,4\n', expect:[['a','b'],['1','2'],['3','4']]},
+      {name:'CRLF', text:'a,b\r\n1,2\r\n3,4\r\n', expect:[['a','b'],['1','2'],['3','4']]},
+      {name:'Quoted comma', text:'a,b\n"x,y",z\n', expect:[['a','b'],['x,y','z']]},
+      {name:'Escaped quote', text:'a\n"He said ""hi"""\n', expect:[['a'],['He said "hi"']]} 
+    ];
+    let ok = true;
+    for (const c of cases) {
+      const got = parseCSV(c.text, { header:false, skipEmptyLines:true });
+      if (JSON.stringify(got) !== JSON.stringify(c.expect)) { 
+        ok=false; 
+        console.error('CSV test failed:', c.name, got, '!=', c.expect); 
+      }
+    }
+    if (ok) console.log('%cCSV parser tests passed','color:#0a0;font-weight:600');
+  })();
+})();
+</script>
+</body>
+</html>
